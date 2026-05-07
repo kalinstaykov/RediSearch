@@ -14,6 +14,10 @@ bench = false
 [lints]
 workspace = true
 
+[features]
+# Passthrough for work-in-progress reducers (currently: COLLECT). Off by default.
+wip_features = ["reducers/wip_features"]
+
 [build-dependencies]
 cbindgen.workspace = true
 build_utils = { path = "../../build_utils" }
