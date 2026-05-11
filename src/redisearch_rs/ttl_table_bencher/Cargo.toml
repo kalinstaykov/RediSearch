@@ -13,6 +13,10 @@ bench = false
 name = "add"
 harness = false
 
+[[bench]]
+name = "verify_doc_and_field"
+harness = false
+
 [dependencies]
 criterion.workspace = true
 ffi.workspace = true

@@ -9,7 +9,7 @@
 
 //! Bulk-insert benchmarks for `TimeToLiveTable::add`.
 
-use std::num::NonZeroUsize;
+use std::{hint::black_box, num::NonZeroUsize};
 
 use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 use ttl_table::TimeToLiveTable;
@@ -115,7 +115,7 @@ fn add_sequential(c: &mut Criterion) {
                     |inputs| {
                         let mut t = TimeToLiveTable::new(max_size);
                         for (doc_id, fields) in inputs {
-                            unsafe { t.add(doc_id, fields) };
+                            unsafe { black_box(t.add(black_box(doc_id), black_box(fields))) };
                         }
                         t
                     },
