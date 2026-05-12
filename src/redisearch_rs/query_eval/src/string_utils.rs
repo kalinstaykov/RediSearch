@@ -46,3 +46,14 @@ pub fn wildcard_remove_escape(s: &str) -> Cow<'_, str> {
     // output is valid UTF-8 whenever the input is.
     Cow::Owned(unsafe { String::from_utf8_unchecked(result) })
 }
+
+/// Convert a UTF-8 string to a lowercase array of runes ([`u16`]) for trie
+/// lookups.
+///
+/// Each Unicode codepoint is lowercased and then truncated to [`u16`].
+pub fn str_to_lower_runes(s: &str) -> Vec<u16> {
+    s.chars()
+        .flat_map(char::to_lowercase)
+        .map(|c| c as u16)
+        .collect()
+}
