@@ -17,130 +17,26 @@ use ffi::t_docId;
 use ttl_table::{FieldExpirationPredicate, test_utils::NOW};
 use ttl_table_bencher::{DocsInput, FieldExpirationInput, create_and_populate, create_docs};
 
-/// Sweep `verify_doc_and_field` over the same `(max_size, count, fill_probability)`
-/// matrix as `add.rs`, querying doc_ids that are guaranteed not to be in the table.
 fn verify_doc_and_field_doc_default(c: &mut Criterion) {
     let mut group = c.benchmark_group("verify_doc_and_field/doc_default");
 
-    let doc_inputs = [
-        // 1k, filled at 90%
-        DocsInput {
-            count: 1_000,
-            start_doc_id_from: 0,
-            fill_probability: 0.9,
-            field_expiration_input: FieldExpirationInput {
-                count_mean: 5,
-                count_variation: 2,
-                fill_probability: 1.0,
-                expired_percentage: 0.,
-                far_future_percentage: 0.
-            }
-        },
-        // 1k, filled at 50%
-        DocsInput {
-            count: 1_000,
-            start_doc_id_from: 0,
-            fill_probability: 0.5,
-            field_expiration_input: FieldExpirationInput {
-                count_mean: 5,
-                count_variation: 2,
-                fill_probability: 1.0,
-                expired_percentage: 0.,
-                far_future_percentage: 0.
-            }
-        },
-        // 1k, filled at 10%
-        DocsInput {
-            count: 1_000,
-            start_doc_id_from: 0,
-            fill_probability: 0.1,
-            field_expiration_input: FieldExpirationInput {
-                count_mean: 5,
-                count_variation: 2,
-                fill_probability: 1.0,
-                expired_percentage: 0.,
-                far_future_percentage: 0.
-            }
-        },
-        // 100k, filled at 90%
-        DocsInput {
-            count: 100_000,
-            start_doc_id_from: 0,
-            fill_probability: 0.9,
-            field_expiration_input: FieldExpirationInput {
-                count_mean: 5,
-                count_variation: 2,
-                fill_probability: 1.0,
-                expired_percentage: 0.,
-                far_future_percentage: 0.
-            }
-        },
-        // 100k, filled at 50%
-        DocsInput {
-            count: 100_000,
-            start_doc_id_from: 0,
-            fill_probability: 0.5,
-            field_expiration_input: FieldExpirationInput {
-                count_mean: 5,
-                count_variation: 2,
-                fill_probability: 1.0,
-                expired_percentage: 0.,
-                far_future_percentage: 0.
-            }
-        },
-        // 100k, filled at 10%
-        DocsInput {
-            count: 100_000,
-            start_doc_id_from: 0,
-            fill_probability: 0.1,
-            field_expiration_input: FieldExpirationInput {
-                count_mean: 5,
-                count_variation: 2,
-                fill_probability: 1.0,
-                expired_percentage: 0.,
-                far_future_percentage: 0.
-            }
-        },
-        // 1M, filled at 90%
-        DocsInput {
-            count: 1_000_000,
-            start_doc_id_from: 0,
-            fill_probability: 0.9,
-            field_expiration_input: FieldExpirationInput {
-                count_mean: 5,
-                count_variation: 2,
-                fill_probability: 1.0,
-                expired_percentage: 0.,
-                far_future_percentage: 0.
-            }
-        },
-        // 1M, filled at 50%
-        DocsInput {
-            count: 1_000_000,
-            start_doc_id_from: 0,
-            fill_probability: 0.5,
-            field_expiration_input: FieldExpirationInput {
-                count_mean: 5,
-                count_variation: 2,
-                fill_probability: 1.0,
-                expired_percentage: 0.,
-                far_future_percentage: 0.
-            }
-        },
-        // 1M, filled at 10%
-        DocsInput {
-            count: 1_000_000,
-            start_doc_id_from: 0,
-            fill_probability: 0.1,
-            field_expiration_input: FieldExpirationInput {
-                count_mean: 5,
-                count_variation: 2,
-                fill_probability: 1.0,
-                expired_percentage: 0.,
-                far_future_percentage: 0.
-            }
-        },
-    ];
+    let mut doc_inputs = Vec::new();
+    for doc_count in [1_000_usize, 100_000, 1_000_000] {
+        for doc_fill_probability in [0.9_f32, 0.5, 0.1] {
+            doc_inputs.push(DocsInput {
+                count: doc_count,
+                start_doc_id_from: 0,
+                fill_probability: doc_fill_probability,
+                field_expiration_input: FieldExpirationInput {
+                    count_mean: 5,
+                    count_variation: 2,
+                    fill_probability: 1.0,
+                    expired_probability: 0.,
+                    far_future_percentage: 0.
+                }
+            });
+        }
+    }
 
     for max_size in [1_000, 100_000, 1_000_000] {
         let max_size = NonZeroUsize::new(max_size as usize).unwrap();

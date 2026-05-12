@@ -15,91 +15,26 @@ use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, 
 use ttl_table::TimeToLiveTable;
 use ttl_table_bencher::{DocsInput, FieldExpirationInput, create_docs};
 
-/// Sweep `N` along the production-relevant scale for sequential doc IDs.
-/// `max_size` matches `N` to keep the load factor at 1.0 (saturated table).
 fn add_sequential(c: &mut Criterion) {
     let mut group = c.benchmark_group("add/sequential");
 
-    let doc_inputs = [
-        // 1k, filled at 100%
-        DocsInput {
-            count: 1_000,
-            start_doc_id_from: 0,
-            fill_probability: 1.0,
-            field_expiration_input: FieldExpirationInput {
-                count_mean: 5,
-                count_variation: 2,
-                fill_probability: 1.0,
-                expired_percentage: 0.,
-                far_future_percentage: 0.
-            }
-        },
-        // 1k, filled at 50%
-        DocsInput {
-            count: 1_000,
-            start_doc_id_from: 0,
-            fill_probability: 0.5,
-            field_expiration_input: FieldExpirationInput {
-                count_mean: 5,
-                count_variation: 2,
-                fill_probability: 1.0,
-                expired_percentage: 0.,
-                far_future_percentage: 0.
-            }
-        },
-        // 100k, filled at 100%
-        DocsInput {
-            count: 100_000,
-            start_doc_id_from: 0,
-            fill_probability: 1.0,
-            field_expiration_input: FieldExpirationInput {
-                count_mean: 5,
-                count_variation: 2,
-                fill_probability: 1.0,
-                expired_percentage: 0.,
-                far_future_percentage: 0.
-            }
-        },
-        // 100k, filled at 50%
-        DocsInput {
-            count: 100_000,
-            start_doc_id_from: 0,
-            fill_probability: 0.5,
-            field_expiration_input: FieldExpirationInput {
-                count_mean: 5,
-                count_variation: 2,
-                fill_probability: 1.0,
-                expired_percentage: 0.,
-                far_future_percentage: 0.
-            }
-        },
-        // 1M, filled at 100%
-        DocsInput {
-            count: 1_000_000,
-            start_doc_id_from: 0,
-            fill_probability: 1.0,
-            field_expiration_input: FieldExpirationInput {
-                count_mean: 5,
-                count_variation: 2,
-                fill_probability: 1.0,
-                expired_percentage: 0.,
-                far_future_percentage: 0.
-            }
-        },
-        // 1M, filled at 50%
-        DocsInput {
-            count: 1_000_000,
-            start_doc_id_from: 0,
-            fill_probability: 0.5,
-            field_expiration_input: FieldExpirationInput {
-                count_mean: 5,
-                count_variation: 2,
-                fill_probability: 1.0,
-                expired_percentage: 0.,
-                far_future_percentage: 0.
-            }
-        },
-    ];
+    let mut doc_inputs = Vec::new();
+    for doc_count in [1_000_usize, 100_000, 1_000_000] {
+        for doc_fill_probability in [0.9_f32, 0.5, 0.1] {
+            doc_inputs.push(DocsInput {
+                count: doc_count,
+                start_doc_id_from: 0,
+                fill_probability: doc_fill_probability,
+                field_expiration_input: FieldExpirationInput {
+                    count_mean: 5,
+                    count_variation: 2,
+                    fill_probability: 1.0,
+                    expired_probability: 0.,
+                    far_future_percentage: 0.
+                }
+            });
+        }
+    }
 
     for max_size in [1_000, 100_000, 1_000_000] {
         let max_size = NonZeroUsize::new(max_size as usize).unwrap();

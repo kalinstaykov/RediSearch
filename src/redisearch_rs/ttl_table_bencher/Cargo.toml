@@ -17,6 +17,10 @@ harness = false
 name = "verify_doc_and_field"
 harness = false
 
+[[bench]]
+name = "verify_doc_and_field_mask"
+harness = false
+
 [dependencies]
 criterion.workspace = true
 ffi.workspace = true

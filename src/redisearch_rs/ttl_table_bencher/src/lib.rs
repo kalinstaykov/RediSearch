@@ -13,7 +13,7 @@ use std::num::NonZeroUsize;
 
 use ffi::t_docId;
 use libc::timespec;
-use rand::{Rng, distr::{Bernoulli, Distribution}, rngs::ThreadRng, seq::SliceRandom};
+use rand::{Rng, distr::{Bernoulli, Distribution}, rngs::ThreadRng, seq::{IteratorRandom, SliceRandom}};
 use thin_vec::ThinVec;
 use ttl_table::{FieldExpiration, TimeToLiveTable, test_utils::{FAR_IN_THE_FUTURE, FUTURE, PAST}};
 
@@ -33,7 +33,7 @@ pub struct FieldExpirationInput {
     pub count_mean: usize,
     pub count_variation: usize,
     pub fill_probability: f32,
-    pub expired_percentage: f32,
+    pub expired_probability: f32,
     pub far_future_percentage: f32,
 }
 
@@ -56,7 +56,7 @@ pub fn create_field_expiration(
 
     let mut points: Vec<timespec> = Vec::with_capacity(real_count as usize);
     points.resize(real_count as usize, PAST);
-    let p = (real_count as f32 * input.expired_percentage) as usize;
+    let p = (real_count as f32 * input.expired_probability) as usize;
     let in_future = ((real_count as usize - p) as f32 * (1.0 - input.far_future_percentage)) as usize;
 
     points[0..p].fill(PAST);
@@ -139,6 +139,17 @@ impl<'pick, 'rand> Iterator for PickRandomIter<'pick, 'rand> {
     }
 }
 
+/// Draws a `u32` mask with popcount in `[1, 3]` and bit positions sampled
+/// from `[0, 6)`. See the comment on the bench function for why these
+/// bounds avoid every short-circuit in `verify_mask`.
+pub fn random_mask(rng: &mut ThreadRng) -> u32 {
+    let popcount = rng.random_range(1..=3usize);
+    (0u32..6)
+        .choose_multiple(rng, popcount)
+        .into_iter()
+        .fold(0u32, |acc, bit| acc | (1u32 << bit))
+}
+
 
 #[cfg(test)]
 mod tests {
@@ -153,7 +164,7 @@ mod tests {
         // All items in FAR_IN_THE_FUTURE
         let output = create_field_expiration(
             0,
-            &FieldExpirationInput { count_mean: 10, count_variation: 0, fill_probability: 1., expired_percentage: 0., far_future_percentage: 1. },
+            &FieldExpirationInput { count_mean: 10, count_variation: 0, fill_probability: 1., expired_probability: 0., far_future_percentage: 1. },
             &mut rng,
         );
         assert_eq!(output.len(), 10);
@@ -165,7 +176,7 @@ mod tests {
         // All items in FUTURE
         let output = create_field_expiration(
             0,
-            &FieldExpirationInput { count_mean: 10, count_variation: 0, fill_probability: 1., expired_percentage: 0., far_future_percentage: 0. },
+            &FieldExpirationInput { count_mean: 10, count_variation: 0, fill_probability: 1., expired_probability: 0., far_future_percentage: 0. },
             &mut rng,
         );
         assert_eq!(output.len(), 10);
@@ -177,7 +188,7 @@ mod tests {
         // All items in PAST
         let output = create_field_expiration(
             0,
-            &FieldExpirationInput { count_mean: 10, count_variation: 0, fill_probability: 1., expired_percentage: 1., far_future_percentage: 0. },
+            &FieldExpirationInput { count_mean: 10, count_variation: 0, fill_probability: 1., expired_probability: 1., far_future_percentage: 0. },
             &mut rng,
         );
         assert_eq!(output.len(), 10);
@@ -189,7 +200,7 @@ mod tests {
         // Not all are present
         let output = create_field_expiration(
             0,
-            &FieldExpirationInput { count_mean: 10, count_variation: 0, fill_probability: 0.5, expired_percentage: 1., far_future_percentage: 0. },
+            &FieldExpirationInput { count_mean: 10, count_variation: 0, fill_probability: 0.5, expired_probability: 1., far_future_percentage: 0. },
             &mut rng,
         );
         assert_ne!(output.len(), 10);
@@ -197,7 +208,7 @@ mod tests {
         // Count variation
         let output = create_field_expiration(
             0,
-            &FieldExpirationInput { count_mean: 10, count_variation: 5, fill_probability: 1., expired_percentage: 1., far_future_percentage: 0. },
+            &FieldExpirationInput { count_mean: 10, count_variation: 5, fill_probability: 1., expired_probability: 1., far_future_percentage: 0. },
             &mut rng,
         );
         assert!(output.len() <= 15 && output.len() >= 5);
@@ -205,7 +216,7 @@ mod tests {
         // 0 is cast to 1
         let output = create_field_expiration(
             0,
-            &FieldExpirationInput { count_mean: 0, count_variation: 0, fill_probability: 1., expired_percentage: 0., far_future_percentage: 1. },
+            &FieldExpirationInput { count_mean: 0, count_variation: 0, fill_probability: 1., expired_probability: 0., far_future_percentage: 1. },
             &mut rng,
         );
         assert_eq!(output.len(), 1);
@@ -213,7 +224,7 @@ mod tests {
 
     #[test]
     fn test_create_docs() {
-        let field_expiration_input = FieldExpirationInput { count_mean: 10, count_variation: 0, fill_probability: 1., expired_percentage: 1., far_future_percentage: 0. };
+        let field_expiration_input = FieldExpirationInput { count_mean: 10, count_variation: 0, fill_probability: 1., expired_probability: 1., far_future_percentage: 0. };
 
         let output: Vec<_> = create_docs(
             DocsInput {
