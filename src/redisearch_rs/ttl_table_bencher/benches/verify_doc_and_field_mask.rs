@@ -58,7 +58,7 @@ fn verify_doc_and_field_mask_doc_default(c: &mut Criterion) {
             let mask = random_mask(&mut rng);
 
             group.throughput(Throughput::Elements(1));
-            group.bench_function(BenchmarkId::from_parameter(format!("slot size={}/pop count={}/filled at={}/expired={}/mask={:#010b}", max_size, doc_input.count, doc_input.fill_probability, doc_input.field_expiration_input.expired_probability, mask)), |b| {
+            group.bench_function(BenchmarkId::from_parameter(format!("slot_size={}/pop_count={}/doc_filled_at={}/field_filled_at={}/expired={}/mask={:#010b}", max_size, doc_input.count, doc_input.fill_probability, doc_input.field_expiration_input.fill_probability, doc_input.field_expiration_input.expired_probability, mask)), |b| {
                 b.iter_batched(|| {
                     (0..doc_input.count).collect::<Vec<_>>()
                 },

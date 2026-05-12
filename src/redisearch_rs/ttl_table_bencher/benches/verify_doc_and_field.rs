@@ -48,7 +48,7 @@ fn verify_doc_and_field_doc_default(c: &mut Criterion) {
             let table = unsafe { create_and_populate(max_size, inputs) };
 
             group.throughput(Throughput::Elements(1));
-            group.bench_function(BenchmarkId::from_parameter(format!("slot size: {}; pop count: {}; filled at: {}", max_size, doc_input.count, doc_input.fill_probability)), |b| {
+            group.bench_function(BenchmarkId::from_parameter(format!("slot_size={}/pop_count={}/doc_filled_at={}", max_size, doc_input.count, doc_input.fill_probability)), |b| {
                 b.iter_batched(|| {
                     (0..doc_input.count).collect::<Vec<_>>()
                 },
