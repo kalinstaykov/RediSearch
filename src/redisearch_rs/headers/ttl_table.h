@@ -16,10 +16,10 @@ struct FieldExpiration;
 
 
 /**
- * Opaque, heap-allocated handle to a [`ttl_table::TimeToLiveTable`].
+ * Direct-modulo bucket array with contiguous-vec collision chains.
  *
- * From C this is an opaque struct pointer; from Rust the inner table is
- * reached through pointer casts.
+ * See the module-level documentation for the rationale. The bucket array
+ * length (`buckets.len()`) always satisfies `buckets.len() <= max_size`.
  */
 typedef struct TimeToLiveTable TimeToLiveTable;
 
@@ -43,7 +43,7 @@ extern "C" {
 #endif // __cplusplus
 
 /**
- * Lazy-initialise a [`TimeToLiveTable`] at `*table`. No-op if `*table` is
+ * Lazy-initialize a [`TimeToLiveTable`] at `*table`. No-op if `*table` is
  * already non-null. `max_size` is the fixed modulus for the slot formula
  * so it must be ≥ 1.
  *
@@ -147,10 +147,7 @@ bool TimeToLiveTable_VerifyDocAndFieldMask(const struct TimeToLiveTable *table,
                                            const uint16_t *ft_id_to_field_index);
 
 /**
- * Wide field-mask expiration check, accepting whichever width the C
- * `t_fieldMask` typedef resolves to (`__uint128_t` on 64-bit, `uint64_t`
- * on `RS_NO_U128` / 32-bit). Internally dispatches to the matching
- * `verify_mask` implementation based on `size_of::<FieldMask>()`.
+ * Wide field-mask version of [`TimeToLiveTable_VerifyDocAndFieldMask`].
  *
  * # Safety
  * Same contract as [`TimeToLiveTable_VerifyDocAndFieldMask`].

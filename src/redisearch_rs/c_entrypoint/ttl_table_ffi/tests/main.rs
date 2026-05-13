@@ -11,10 +11,7 @@
 //! every exported symbol from the Rust side using raw pointers, mirroring
 //! how the C code will eventually call the FFI.
 
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    clippy::multiple_unsafe_ops_per_block
-)]
+#![expect(clippy::undocumented_unsafe_blocks)]
 
 use std::ptr;
 
@@ -39,7 +36,7 @@ const PAST: t_expirationTimePoint = ts(999, 0);
 const NOW: t_expirationTimePoint = ts(1000, 0);
 const FUTURE: t_expirationTimePoint = ts(1001, 0);
 
-fn fe(index: u16, point: t_expirationTimePoint) -> FieldExpiration {
+const fn fe(index: u16, point: t_expirationTimePoint) -> FieldExpiration {
     FieldExpiration { index, point }
 }
 
