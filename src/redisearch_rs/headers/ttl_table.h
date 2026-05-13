@@ -179,6 +179,88 @@ bool TimeToLiveTable_VerifyDocAndFieldMask(const struct TimeToLiveTable *table, 
  */
 bool TimeToLiveTable_VerifyDocAndWideFieldMask(const struct TimeToLiveTable *table, t_docId doc_id, t_fieldMask field_mask, enum FieldExpirationPredicate predicate, const t_expirationTimePoint *expiration_point, const uint16_t *ft_id_to_field_index);
 
+/**
+ * Test-only: number of buckets currently allocated.
+ *
+ * Number of buckets currently allocated (lazy-growth high-water mark).
+ * Returns 0 if `table` is `NULL`. Exposed for the C `test_cpp_expire`
+ * lazy-growth tests.
+ *
+ * # Returns
+ * The current bucket-array length, or `0` if `table` is `NULL`.
+ *
+ * # Safety
+ *  - If non-null, `table` must point to a valid, initialized
+ *    [`TimeToLiveTable`].
+ */
+size_t TimeToLiveTable_DebugAllocatedBuckets(const struct TimeToLiveTable *table);
+
+/**
+ * Construct an empty `ThinVec<FieldExpiration>`. The returned value points
+ * at a shared static empty-header sentinel and performs no heap allocation.
+ */
+struct ThinVec_FieldExpiration__u64 ThinVec_FieldExpiration_new(void);
+
+/**
+ * Construct a `ThinVec<FieldExpiration>` pre-sized for `cap` elements.
+ * A `cap` of `0` is equivalent to `_new()` (returns the empty sentinel,
+ * no allocation).
+ */
+struct ThinVec_FieldExpiration__u64 ThinVec_FieldExpiration_with_capacity(size_t cap);
+
+/**
+ * Append `fe` to the `ThinVec` at `*v`, growing the allocation as needed.
+ *
+ * # Safety
+ *  - `v` must point to a *fully initialized* `ThinVec<FieldExpiration>`
+ *    obtained from `ThinVec_FieldExpiration_new` or
+ *    `ThinVec_FieldExpiration_with_capacity`. Calling `_push` on a slot
+ *    that is still in the NULL uninit-sentinel state is undefined.
+ */
+void ThinVec_FieldExpiration_push(struct ThinVec_FieldExpiration__u64 *v, FieldExpiration fe);
+
+/**
+ * Returns the number of elements currently stored at `*v`.
+ *
+ * Tolerates the NULL-pointer uninit sentinel — returns 0 in that case.
+ *
+ * # Safety
+ *  - `v` must point to a readable pointer-sized slot containing either the
+ *    uninit sentinel (`{ .ptr = NULL }`) or a valid
+ *    `ThinVec<FieldExpiration>`.
+ */
+size_t ThinVec_FieldExpiration_len(const struct ThinVec_FieldExpiration__u64 *v);
+
+/**
+ * Returns a pointer to the contiguous element storage at `*v`.
+ *
+ * Tolerates the NULL-pointer uninit sentinel — returns `NULL` in that case.
+ * The returned pointer aliases the `ThinVec`'s buffer and is invalidated by
+ * any subsequent push / free / ownership transfer.
+ *
+ * # Safety
+ *  - `v` must point to a readable pointer-sized slot containing either the
+ *    uninit sentinel or a valid `ThinVec<FieldExpiration>`.
+ */
+const FieldExpiration *ThinVec_FieldExpiration_as_ptr(const struct ThinVec_FieldExpiration__u64 *v);
+
+/**
+ * Drop the `ThinVec` at `*v` and reset the slot to the NULL uninit
+ * sentinel. Safe to call on an already-NULL slot (no-op) and therefore
+ * safe to call twice in a row.
+ *
+ * # Safety
+ *  - `v` must point to a writable pointer-sized slot containing either the
+ *    uninit sentinel or a valid `ThinVec<FieldExpiration>` with no live
+ *    aliases.
+ */
+void ThinVec_FieldExpiration_free(struct ThinVec_FieldExpiration__u64 *v);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif  // __cplusplus
+// Short alias for the only monomorphization of `ThinVec<FieldExpiration>` we
+// expose; lets C consumers spell the type as `ThinVec_FieldExpiration` instead
+// of the cheadergen-mangled `ThinVec_FieldExpiration__u64`.
+typedef ThinVec_FieldExpiration__u64 ThinVec_FieldExpiration;
+

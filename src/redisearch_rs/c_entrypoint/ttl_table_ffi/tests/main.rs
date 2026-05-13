@@ -233,3 +233,72 @@ fn debug_allocated_buckets_grows_after_first_add() {
         assert!(unsafe { TimeToLiveTable_DebugAllocatedBuckets(t) } >= 1);
     });
 }
+
+// =====================================================================
+// `ThinVec_FieldExpiration_*` builder helpers
+// =====================================================================
+
+#[test]
+fn thinvec_helpers_uninit_slot_is_empty() {
+    // Build the C side's `{ .ptr = NULL }` slot without going through
+    // `mem::zeroed::<ThinVec<_>>`, which has a runtime guard against that
+    // exact misuse. We allocate a pointer-sized zeroed buffer and cast.
+    let mut bytes = [0u8; std::mem::size_of::<ThinVec<FieldExpiration>>()];
+    let ptr: *mut ThinVec<FieldExpiration> = bytes.as_mut_ptr().cast();
+    // _len / _as_ptr / _free must tolerate the NULL-pointer sentinel.
+    assert_eq!(unsafe { ThinVec_FieldExpiration_len(ptr) }, 0);
+    assert!(unsafe { ThinVec_FieldExpiration_as_ptr(ptr) }.is_null());
+    unsafe { ThinVec_FieldExpiration_free(ptr) }; // no-op on uninit
+    unsafe { ThinVec_FieldExpiration_free(ptr) }; // double-call also no-op
+}
+
+#[test]
+fn thinvec_helpers_new_push_len_as_ptr_free_round_trip() {
+    // `_free` resets the slot to the NULL sentinel — Rust's own `Drop` for
+    // a `ThinVec` would then deref NULL, so hold it in `ManuallyDrop`.
+    let mut v = std::mem::ManuallyDrop::new(ThinVec_FieldExpiration_new());
+    let ptr: *mut ThinVec<FieldExpiration> = &mut *v;
+    assert_eq!(unsafe { ThinVec_FieldExpiration_len(ptr) }, 0);
+
+    unsafe { ThinVec_FieldExpiration_push(ptr, fe(0, FUTURE)) };
+    unsafe { ThinVec_FieldExpiration_push(ptr, fe(2, PAST)) };
+    assert_eq!(unsafe { ThinVec_FieldExpiration_len(ptr) }, 2);
+
+    let data = unsafe { ThinVec_FieldExpiration_as_ptr(ptr) };
+    assert!(!data.is_null());
+    let slice = unsafe { std::slice::from_raw_parts(data, 2) };
+    assert_eq!(slice[0].index, 0);
+    assert_eq!(slice[1].index, 2);
+
+    unsafe { ThinVec_FieldExpiration_free(ptr) };
+    // After free the slot is reset to the NULL sentinel.
+    assert_eq!(unsafe { ThinVec_FieldExpiration_len(ptr) }, 0);
+}
+
+#[test]
+fn thinvec_helpers_with_capacity_does_not_change_length() {
+    let mut v = std::mem::ManuallyDrop::new(ThinVec_FieldExpiration_with_capacity(8));
+    let ptr: *mut ThinVec<FieldExpiration> = &mut *v;
+    assert_eq!(unsafe { ThinVec_FieldExpiration_len(ptr) }, 0);
+    assert!(v.capacity() >= 8);
+    // Drop via the FFI helper to release the cap-8 allocation.
+    unsafe { ThinVec_FieldExpiration_free(ptr) };
+}
+
+#[test]
+fn thinvec_helpers_handoff_to_add_after_push() {
+    with_table(|t| {
+        let mut v = ThinVec_FieldExpiration_with_capacity(2);
+        unsafe { ThinVec_FieldExpiration_push(&mut v, fe(1, FUTURE)) };
+        unsafe { ThinVec_FieldExpiration_push(&mut v, fe(3, PAST)) };
+        // Transfer ownership to the table; v must not be touched after this.
+        unsafe { TimeToLiveTable_Add(t, 42, v) };
+
+        let read = unsafe { TimeToLiveTable_GetFieldExpirations(t, 42) };
+        assert!(!read.ptr.is_null());
+        assert_eq!(read.len, 2);
+        let slice = unsafe { std::slice::from_raw_parts(read.ptr, read.len) };
+        assert_eq!(slice[0].index, 1);
+        assert_eq!(slice[1].index, 3);
+    });
+}

@@ -328,3 +328,9 @@ after_includes = """
 // in the full C header (which would cause a circular include).
 struct FieldExpiration;
 """
+trailer = """
+// Short alias for the only monomorphization of `ThinVec<FieldExpiration>` we
+// expose; lets C consumers spell the type as `ThinVec_FieldExpiration` instead
+// of the cheadergen-mangled `ThinVec_FieldExpiration__u64`.
+typedef ThinVec_FieldExpiration__u64 ThinVec_FieldExpiration;
+"""

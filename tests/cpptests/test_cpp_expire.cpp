@@ -92,12 +92,12 @@ TEST_F(ExpireTest, testSkipTo) {
   RedisModule_FreeThreadSafeContext(ctx);
 }
 
-// Helper: build a one-entry FieldExpiration array on field index 0. Ownership
-// transfers to the table on TimeToLiveTable_Add.
-static arrayof(FieldExpiration) makeFE(t_expirationTimePoint p) {
-  arrayof(FieldExpiration) fe = array_new(FieldExpiration, 1);
+// Helper: build a one-entry FieldExpiration ThinVec on field index 0.
+// Ownership transfers to the table on TimeToLiveTable_Add.
+static ThinVec_FieldExpiration makeFE(t_expirationTimePoint p) {
+  ThinVec_FieldExpiration fe = ThinVec_FieldExpiration_with_capacity(1);
   FieldExpiration entry = {0, p};
-  array_append(fe, entry);
+  ThinVec_FieldExpiration_push(&fe, entry);
   return fe;
 }
 
@@ -271,32 +271,36 @@ TEST_F(ExpireTest, testTTLGetFieldExpirations) {
   TimeToLiveTable *ttl = nullptr;
   TimeToLiveTable_VerifyInit(&ttl, 32);
 
-  // Empty table: any docId returns NULL.
-  ASSERT_EQ(TimeToLiveTable_GetFieldExpirations(ttl, 1), nullptr);
-  ASSERT_EQ(TimeToLiveTable_GetFieldExpirations(ttl, 999999), nullptr);
+  size_t len = 0;
 
-  // Add an entry and confirm Get returns the same pointer that was inserted,
-  // with the expected length and content. (Add takes ownership; Get returns
-  // a borrowed alias to that same storage.)
+  // Empty table: any docId returns NULL with len = 0.
+  ASSERT_EQ(TimeToLiveTable_GetFieldExpirations(ttl, 1, &len), nullptr);
+  ASSERT_EQ(len, 0u);
+  len = 999;
+  ASSERT_EQ(TimeToLiveTable_GetFieldExpirations(ttl, 999999, &len), nullptr);
+  ASSERT_EQ(len, 0u);
+
+  // Add an entry and confirm Get returns a non-null borrowed pointer with
+  // the expected length and content. (Add takes ownership; Get returns a
+  // borrowed alias to the same storage.)
   struct timespec p = {123, 456};
-  arrayof(FieldExpiration) inserted = makeFE(p);
-  const FieldExpiration *insertedPtr = inserted;  // capture before Add transfers
-  TimeToLiveTable_Add(ttl, 7, inserted);
+  TimeToLiveTable_Add(ttl, 7, makeFE(p));
 
-  const arrayof(FieldExpiration) got = TimeToLiveTable_GetFieldExpirations(ttl, 7);
-  ASSERT_EQ(got, insertedPtr);
-  // array_len takes void*; the const-qualified return needs the cast.
-  ASSERT_EQ(array_len((arrayof(FieldExpiration))got), 1u);
+  const FieldExpiration *got = TimeToLiveTable_GetFieldExpirations(ttl, 7, &len);
+  ASSERT_NE(got, nullptr);
+  ASSERT_EQ(len, 1u);
   ASSERT_EQ(got[0].index, 0);
   ASSERT_EQ(got[0].point.tv_sec, p.tv_sec);
   ASSERT_EQ(got[0].point.tv_nsec, p.tv_nsec);
 
   // A docId that was never added must report NULL even when other entries exist.
-  ASSERT_EQ(TimeToLiveTable_GetFieldExpirations(ttl, 8), nullptr);
+  ASSERT_EQ(TimeToLiveTable_GetFieldExpirations(ttl, 8, &len), nullptr);
+  ASSERT_EQ(len, 0u);
 
   // After Remove, Get for that docId returns NULL.
   TimeToLiveTable_Remove(ttl, 7);
-  ASSERT_EQ(TimeToLiveTable_GetFieldExpirations(ttl, 7), nullptr);
+  ASSERT_EQ(TimeToLiveTable_GetFieldExpirations(ttl, 7, &len), nullptr);
+  ASSERT_EQ(len, 0u);
 
   TimeToLiveTable_Destroy(&ttl);
 }
