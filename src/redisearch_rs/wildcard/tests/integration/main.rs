@@ -14,4 +14,5 @@ mod parse;
 // as proptest accesses the file system, which is not supported by Miri
 #[cfg(not(miri))]
 mod properties;
+mod remove_escape;
 mod utils;

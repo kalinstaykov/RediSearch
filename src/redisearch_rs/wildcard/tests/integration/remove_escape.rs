@@ -9,18 +9,18 @@
 
 use std::borrow::Cow;
 
-use query_eval::string_utils::wildcard_remove_escape;
+use wildcard::remove_escape;
 
 #[test]
 fn no_escapes() {
-    let result = wildcard_remove_escape("foo");
+    let result = remove_escape("foo");
     assert!(matches!(result, Cow::Borrowed(_)));
     assert_eq!(result, "foo");
 }
 
 #[test]
 fn empty() {
-    let result = wildcard_remove_escape("");
+    let result = remove_escape("");
     assert!(matches!(result, Cow::Borrowed(_)));
     assert_eq!(result, "");
 }
@@ -29,95 +29,92 @@ fn empty() {
 
 #[test]
 fn escape_at_beginning() {
-    assert_eq!(wildcard_remove_escape("\\foo"), "foo");
+    assert_eq!(remove_escape("\\foo"), "foo");
 }
 
 #[test]
 fn double_escape_at_beginning() {
-    assert_eq!(wildcard_remove_escape("\\\\foo"), "\\foo");
+    assert_eq!(remove_escape("\\\\foo"), "\\foo");
 }
 
 #[test]
 fn escaped_quote_at_beginning() {
-    assert_eq!(wildcard_remove_escape("\\'foo"), "'foo");
+    assert_eq!(remove_escape("\\'foo"), "'foo");
 }
 
 #[test]
 fn double_escaped_quote_at_beginning() {
     // \\' → escaped backslash + literal quote
-    assert_eq!(wildcard_remove_escape("\\\\'foo"), "\\'foo");
+    assert_eq!(remove_escape("\\\\'foo"), "\\'foo");
 }
 
 // ── mid string ──
 
 #[test]
 fn escape_mid() {
-    assert_eq!(wildcard_remove_escape("f\\oo"), "foo");
+    assert_eq!(remove_escape("f\\oo"), "foo");
 }
 
 #[test]
 fn double_escape_mid() {
-    assert_eq!(wildcard_remove_escape("f\\\\oo"), "f\\oo");
+    assert_eq!(remove_escape("f\\\\oo"), "f\\oo");
 }
 
 #[test]
 fn escaped_quote_mid() {
-    assert_eq!(wildcard_remove_escape("f\\'oo"), "f'oo");
+    assert_eq!(remove_escape("f\\'oo"), "f'oo");
 }
 
 #[test]
 fn double_escaped_quote_mid() {
-    assert_eq!(wildcard_remove_escape("f\\\\'oo"), "f\\'oo");
+    assert_eq!(remove_escape("f\\\\'oo"), "f\\'oo");
 }
 
 // ── end of string ──
 
 #[test]
 fn escape_at_end() {
-    assert_eq!(wildcard_remove_escape("foo\\"), "foo");
+    assert_eq!(remove_escape("foo\\"), "foo");
 }
 
 #[test]
 fn double_escape_at_end() {
-    assert_eq!(wildcard_remove_escape("foo\\\\"), "foo\\");
+    assert_eq!(remove_escape("foo\\\\"), "foo\\");
 }
 
 #[test]
 fn escaped_quote_at_end() {
-    assert_eq!(wildcard_remove_escape("foo\\'"), "foo'");
+    assert_eq!(remove_escape("foo\\'"), "foo'");
 }
 
 #[test]
 fn double_escaped_quote_at_end() {
-    assert_eq!(wildcard_remove_escape("foo\\\\'"), "foo\\'");
+    assert_eq!(remove_escape("foo\\\\'"), "foo\\'");
 }
 
 // ── extra edge cases ──
 
 #[test]
 fn consecutive_escapes() {
-    assert_eq!(wildcard_remove_escape("\\a\\b\\c"), "abc");
+    assert_eq!(remove_escape("\\a\\b\\c"), "abc");
 }
 
 #[test]
 fn only_backslashes() {
     // \\ → second \, then trailing \ is dropped
-    assert_eq!(wildcard_remove_escape("\\\\\\"), "\\");
+    assert_eq!(remove_escape("\\\\\\"), "\\");
 }
 
-// ── wildcard_remove_escape vs ffi::Wildcard_RemoveEscape ────────
-// Verify that the Rust port matches the C implementation for every
-// test vector.
+// ── remove_escape vs ffi::Wildcard_RemoveEscape ────────
 
 #[cfg(not(miri))]
 mod ffi_comparison {
     use proptest::prelude::*;
-    use query_eval::string_utils::wildcard_remove_escape;
+    use wildcard::remove_escape;
 
-    /// Call the C `Wildcard_RemoveEscape` via FFI and return the resulting bytes.
     fn c_wildcard_remove_escape(input: &[u8]) -> Vec<u8> {
         let mut buf = input.to_vec();
-        buf.push(0); // null terminator expected by C
+        buf.push(0);
         // SAFETY: `buf` is a valid, null-terminated, mutable buffer. The C
         // function only writes within `[0..len]` and returns the new length.
         let new_len = unsafe { ffi::Wildcard_RemoveEscape(buf.as_mut_ptr().cast(), input.len()) };
@@ -127,7 +124,7 @@ mod ffi_comparison {
 
     fn assert_matches_c(input: &str) {
         let c_result = c_wildcard_remove_escape(input.as_bytes());
-        let rust_result = wildcard_remove_escape(input);
+        let rust_result = remove_escape(input);
         assert_eq!(
             rust_result.as_bytes(),
             c_result.as_slice(),
@@ -217,7 +214,6 @@ mod ffi_comparison {
         assert_matches_c("\\\\\\");
     }
 
-    /// Generate ASCII strings biased toward backslashes.
     fn wildcard_str() -> impl Strategy<Value = String> {
         let byte = prop_oneof![
             3 => Just(b'\\'),
