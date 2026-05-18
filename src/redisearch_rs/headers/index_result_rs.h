@@ -14,6 +14,16 @@ typedef struct RSDocumentMetadata_s RSDocumentMetadata;
 
 
 /**
+ * Heap header of a [`thin_vec::ThinVec<T, u16>`].
+ */
+typedef struct Header_u16 Header_u16;
+
+/**
+ * Heap header of a [`thin_vec::ThinVec<T, u64>`].
+ */
+typedef struct Header_u64 Header_u64;
+
+/**
  * A single term being evaluated at query time.
  *
  * Each term carries scoring metadata ([`idf`](RSQueryTerm::idf),

@@ -13,10 +13,29 @@
 
 use std::{num::NonZeroUsize, ptr, slice};
 
-use ffi::{FieldExpiration, FieldMask, t_docId, t_expirationTimePoint};
+use ffi::{FieldExpiration, t_docId, t_expirationTimePoint, t_fieldMask};
 use field::FieldExpirationPredicate;
 use thin_vec::ThinVec;
 pub use ttl_table::TimeToLiveTable;
+
+/// Borrowed view of a contiguous run of [`FieldExpiration`] entries.
+///
+/// The returned pointer aliases storage owned by the table — it is invalidated
+/// by any subsequent `_Add` / `_Remove` / `_Destroy` for this table and must
+/// not be freed by the caller. A miss is encoded as `ptr == NULL` and
+/// `len == 0`.
+#[repr(C)]
+pub struct FieldExpirationSlice {
+    pub ptr: *const FieldExpiration,
+    pub len: usize,
+}
+
+impl FieldExpirationSlice {
+    const EMPTY: Self = Self {
+        ptr: ptr::null(),
+        len: 0,
+    };
+}
 
 /// Lazy-initialize a [`TimeToLiveTable`] at `*table`. No-op if `*table` is
 /// already non-null. `max_size` is the fixed modulus for the slot formula
@@ -110,36 +129,27 @@ pub unsafe extern "C" fn TimeToLiveTable_IsEmpty(table: *const TimeToLiveTable) 
 
 /// Borrow the per-field expiration list stored for `doc_id`.
 ///
-/// On hit returns a non-null pointer and writes the slice length to
-/// `*out_len`. On miss returns `NULL` and writes `0`. The returned pointer
-/// aliases storage owned by the table — it is invalidated by any subsequent
-/// `_Add` / `_Remove` / `_Destroy` for this table and must not be freed by
-/// the caller.
+/// Returns a [`FieldExpirationSlice`] borrowing storage owned by the table.
+/// On miss, both `ptr` and `len` are zero. The returned pointer is invalidated
+/// by any subsequent `_Add` / `_Remove` / `_Destroy` for this table and must
+/// not be freed by the caller.
 ///
 /// # Safety
 ///  - `table` must point to a valid, initialized [`TimeToLiveTable`].
-///  - `out_len` must be a valid, writable `*mut size_t`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn TimeToLiveTable_GetFieldExpirations(
     table: *const TimeToLiveTable,
     doc_id: t_docId,
-    out_len: *mut usize,
-) -> *const FieldExpiration {
+) -> FieldExpirationSlice {
     debug_assert!(!table.is_null(), "table cannot be NULL");
-    debug_assert!(!out_len.is_null(), "out_len cannot be NULL");
     // SAFETY: caller guarantees pointer validity.
     let inner = unsafe { &*table };
     match inner.field_expirations(doc_id) {
-        Some(s) => {
-            // SAFETY: `out_len` validity asserted by caller.
-            unsafe { *out_len = s.len() };
-            s.as_ptr()
-        }
-        None => {
-            // SAFETY: same as above.
-            unsafe { *out_len = 0 };
-            ptr::null()
-        }
+        Some(s) => FieldExpirationSlice {
+            ptr: s.as_ptr(),
+            len: s.len(),
+        },
+        None => FieldExpirationSlice::EMPTY,
     }
 }
 
@@ -211,7 +221,7 @@ pub unsafe extern "C" fn TimeToLiveTable_VerifyDocAndFieldMask(
 pub unsafe extern "C" fn TimeToLiveTable_VerifyDocAndWideFieldMask(
     table: *const TimeToLiveTable,
     doc_id: t_docId,
-    field_mask: FieldMask,
+    field_mask: t_fieldMask,
     predicate: FieldExpirationPredicate,
     expiration_point: *const t_expirationTimePoint,
     ft_id_to_field_index: *const u16,
@@ -261,10 +271,10 @@ const fn highest_bit_plus_one(mask: u32) -> usize {
 }
 
 #[inline]
-const fn highest_bit_plus_one_wide(mask: FieldMask) -> usize {
+const fn highest_bit_plus_one_wide(mask: t_fieldMask) -> usize {
     if mask == 0 {
         0
-    } else if size_of::<FieldMask>() == size_of::<u128>() {
+    } else if size_of::<t_fieldMask>() == size_of::<u128>() {
         (u128::BITS - mask.leading_zeros()) as usize
     } else {
         (u64::BITS - mask.leading_zeros()) as usize

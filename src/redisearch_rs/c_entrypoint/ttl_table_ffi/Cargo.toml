@@ -11,11 +11,8 @@ workspace = true
 [features]
 test-utils = ["ttl_table/test-utils"]
 
-[build-dependencies]
-cbindgen.workspace = true
-build_utils = { path = "../../build_utils" }
-
 [dependencies]
+cheadergen.workspace = true
 ffi.workspace = true
 field.workspace = true
 libc.workspace = true

@@ -33,6 +33,11 @@ typedef enum tm_iter_mode {
 typedef struct TrieMap TrieMap;
 
 /**
+ * Heap header of a [`thin_vec::ThinVec<T, u16>`].
+ */
+typedef struct Header_u16 Header_u16;
+
+/**
  * Opaque type TrieMapIterator. Obtained from calling [`TrieMap_Iterate`] or
  * [`TrieMap_IterateWithFilter`].
  */

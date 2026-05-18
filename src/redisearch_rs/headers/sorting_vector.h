@@ -8,6 +8,11 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+/**
+ * Heap header of a [`thin_vec::ThinVec<T, u64>`].
+ */
+typedef struct Header_u64 Header_u64;
+
 #ifndef THINVEC_SHAREDVALUE__U64_DEFINED
 #define THINVEC_SHAREDVALUE__U64_DEFINED
 /**

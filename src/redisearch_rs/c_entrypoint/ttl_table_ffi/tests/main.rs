@@ -88,19 +88,17 @@ fn get_field_expirations_round_trip() {
         let v: ThinVec<FieldExpiration> = thin_vec![fe(2, FUTURE), fe(5, PAST)];
         unsafe { TimeToLiveTable_Add(t, 7, v) };
 
-        let mut len: usize = 0;
-        let ptr = unsafe { TimeToLiveTable_GetFieldExpirations(t, 7, &mut len) };
-        assert!(!ptr.is_null());
-        assert_eq!(len, 2);
-        let slice = unsafe { std::slice::from_raw_parts(ptr, len) };
+        let hit = unsafe { TimeToLiveTable_GetFieldExpirations(t, 7) };
+        assert!(!hit.ptr.is_null());
+        assert_eq!(hit.len, 2);
+        let slice = unsafe { std::slice::from_raw_parts(hit.ptr, hit.len) };
         assert_eq!(slice[0].index, 2);
         assert_eq!(slice[1].index, 5);
 
         // Miss
-        let mut miss_len: usize = 999;
-        let miss = unsafe { TimeToLiveTable_GetFieldExpirations(t, 999, &mut miss_len) };
-        assert!(miss.is_null());
-        assert_eq!(miss_len, 0);
+        let miss = unsafe { TimeToLiveTable_GetFieldExpirations(t, 999) };
+        assert!(miss.ptr.is_null());
+        assert_eq!(miss.len, 0);
     });
 }
 
