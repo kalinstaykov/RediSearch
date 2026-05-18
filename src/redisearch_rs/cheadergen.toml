@@ -27,6 +27,10 @@ header_name = "index_result_rs"
 # Avoid a name conflict with the pre-existing `search_result.h` header file.
 header_name = "search_result_rs"
 
+[package.ttl_table_ffi]
+# Match the historical header name consumed by C callers.
+header_name = "ttl_table"
+
 [c]
 cpp_compat = true
 
@@ -308,3 +312,14 @@ includes = ["redismodule.h", "hiredis/sds.h"]
 
 [header.varint_ffi]
 includes = ["buffer.h", "redisearch.h"]
+
+[header.ttl_table]
+# `redisearch_types.h` provides `t_docId`, `t_fieldMask` and friends.
+includes = ["redisearch_types.h"]
+after_includes = """
+// `FieldExpiration` is defined by the existing C header `src/ttl_table/ttl_table.h`
+// (and read into Rust via bindgen). Forward-declare here so signatures using
+// `*const FieldExpiration` / `ThinVec_FieldExpiration` parse without pulling
+// in the full C header (which would cause a circular include).
+struct FieldExpiration;
+"""

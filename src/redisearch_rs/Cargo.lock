@@ -1893,6 +1893,7 @@ dependencies = [
  "syn 2.0.117",
  "toml",
  "triemap_ffi",
+ "ttl_table_ffi",
  "types_ffi",
  "value_ffi",
  "varint_ffi",
@@ -2854,6 +2855,22 @@ dependencies = [
  "libc",
  "thin_vec",
  "ttl_table",
+ "workspace_hack",
+]
+
+[[package]]
+name = "ttl_table_ffi"
+version = "0.0.1"
+dependencies = [
+ "cheadergen",
+ "ffi",
+ "field",
+ "libc",
+ "redis-module",
+ "redis_mock",
+ "thin_vec",
+ "ttl_table",
+ "ttl_table_ffi",
  "workspace_hack",
 ]
 
