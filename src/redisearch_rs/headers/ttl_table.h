@@ -62,7 +62,7 @@ extern "C" {
  * already non-null. `max_size` is the fixed modulus for the slot formula
  * so it must be ≥ 1.
  *
- * # Panic
+ * # Panics
  * `max_size` must be ≥ 1, otherwise the function panics
  *
  * # Safety
@@ -126,6 +126,17 @@ struct FieldExpirationSlice TimeToLiveTable_GetFieldExpirations(const struct Tim
 /**
  * Single-field expiration check.
  *
+ * # Returns
+ * `true` if the field's state satisfies `predicate` at `expiration_point`,
+ * `false` otherwise. Specifically:
+ * - With [`FieldExpirationPredicate::Default`], returns `true` iff the
+ *   field is not expired (untracked fields and documents with no entry are
+ *   treated as not expired).
+ * - With [`FieldExpirationPredicate::Missing`], returns `true` iff the
+ *   field is expired.
+ *
+ * Documents with no entry trivially satisfy any predicate and return `true`.
+ *
  * # Safety
  *  - `table` must point to a valid, initialized [`TimeToLiveTable`].
  *  - `expiration_point` must be a valid `*const t_expirationTimePoint`.
@@ -139,6 +150,16 @@ bool TimeToLiveTable_VerifyDocAndField(const struct TimeToLiveTable *table, t_do
  * `highest_set_bit(field_mask) + 1` valid `u16` entries.
  * May be `NULL` when `field_mask == 0`.
  *
+ * # Returns
+ * `true` if the set of fields selected by `field_mask` satisfies
+ * `predicate` at `expiration_point`:
+ * - With [`FieldExpirationPredicate::Default`], returns `true` iff at
+ *   least one selected field is not expired.
+ * - With [`FieldExpirationPredicate::Missing`], returns `true` iff at
+ *   least one selected field is expired.
+ *
+ * Documents with no entry trivially return `true` under either predicate.
+ *
  * # Safety
  *  - `table` must point to a valid, initialized [`TimeToLiveTable`].
  *  - `expiration_point` must be a valid `*const t_expirationTimePoint`.
@@ -148,6 +169,10 @@ bool TimeToLiveTable_VerifyDocAndFieldMask(const struct TimeToLiveTable *table, 
 
 /**
  * Wide field-mask version of [`TimeToLiveTable_VerifyDocAndFieldMask`].
+ *
+ * # Returns
+ * Same semantics as [`TimeToLiveTable_VerifyDocAndFieldMask`] — see that
+ * function for the predicate / no-entry cases.
  *
  * # Safety
  * Same contract as [`TimeToLiveTable_VerifyDocAndFieldMask`].

@@ -11,7 +11,10 @@
 //! every exported symbol from the Rust side using raw pointers, mirroring
 //! how the C code will eventually call the FFI.
 
-#![expect(clippy::undocumented_unsafe_blocks)]
+#![expect(
+    clippy::undocumented_unsafe_blocks,
+    reason = "raw-pointer FFI integration tests intentionally elide per-call SAFETY comments"
+)]
 
 use std::ptr;
 
